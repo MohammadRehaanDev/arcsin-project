@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>arcsin — Numerical Analysis Workbench</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600&family=Inter:wght@300;400;500;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0a0f1d;
+    --panel:    #121829;
+    --border:   #1e293b;
+    --border2:  #263346;
+    --text:     #f3f4f6;
+    --muted:    #64748b;
+    --dim:      #334155;
+    --blue:     #3b82f6;
+    --blue-dim: #1d4ed8;
+    --green:    #10b981;
+    --green-dim:#065f46;
+    --red:      #f43f5e;
+    --amber:    #f59e0b;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow: hidden;
+  }
+
+  #app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+  #topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; height: 56px; border-bottom: 1px solid var(--border);
+    background: var(--panel); flex-shrink: 0; gap: 16px;
+  }
+
+  .wordmark { display: flex; align-items: baseline; gap: 8px; }
+  .wordmark-func { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 600; color: var(--blue); letter-spacing: -0.5px; }
+  .wordmark-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .engine-toggle { display: flex; align-items: center; background: var(--bg); border: 1px solid var(--border2); border-radius: 8px; padding: 3px; gap: 2px; }
+  .engine-btn { padding: 6px 16px; border-radius: 5px; border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.18s ease; white-space: nowrap; font-family: inherit; }
+  .engine-btn.active { background: var(--blue); color: #fff; }
+  .engine-btn:not(.active):hover { color: var(--text); }
+
+  .status-row { display: flex; align-items: center; gap: 10px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .status-label { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+
+  #main { display: flex; flex: 1; overflow: hidden; }
+  .panel { display: flex; flex-direction: column; overflow: hidden; }
+  #left-panel { flex: 0 0 55%; border-right: 1px solid var(--border); }
+  #right-panel { flex: 1; background: var(--panel); overflow-y: auto; }
+
+  .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; border-bottom: 1px solid var(--border); flex-shrink: 0; height: 40px; }
+  .panel-title { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-family: 'JetBrains Mono', monospace; }
+  .panel-badge { font-size: 10px; padding: 2px 8px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+  .badge-blue  { background: rgba(59,130,246,.15); color: var(--blue);  border: 1px solid rgba(59,130,246,.3); }
+  .badge-green { background: rgba(16,185,129,.15); color: var(--green); border: 1px solid rgba(16,185,129,.3); }
+
+  #canvas-wrap { flex: 1; display: flex; flex-direction: column; align-items: stretch; padding: 0; position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .controls-strip { flex-shrink: 0; padding: 12px 20px; border-top: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; gap: 10px; }
+  .ctrl-row { display: flex; align-items: center; gap: 14px; }
+  .ctrl-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); min-width: 110px; flex-shrink: 0; }
+  .ctrl-label span { color: var(--blue); font-weight: 600; }
+  input[type=range] { flex: 1; -webkit-appearance: none; height: 3px; background: var(--border2); border-radius: 2px; outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--blue); border: 2px solid var(--bg); box-shadow: 0 0 6px rgba(59,130,246,.5); cursor: pointer; }
+  input[type=range].green-thumb::-webkit-slider-thumb { background: var(--green); box-shadow: 0 0 6px rgba(16,185,129,.5); }
+  .ctrl-val { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text); min-width: 56px; text-align: right; flex-shrink: 0; }
+
+  .readout-block { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .readout-label { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-family: 'JetBrains Mono', monospace; margin-bottom: 10px; }
+  .coord-big { font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 300; color: var(--text); line-height: 1.1; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="topbar">
+    <div class="wordmark">
+      <span class="wordmark-func">arcsin(x)</span>
+      <span class="wordmark-sub">Numerical Analysis Workbench</span>
+    </div>
+    <div class="engine-toggle">
+      <button class="engine-btn active" id="btn-geo" onclick="switchEngine(1)">⬡ Geometric Visualizer</button>
+      <button class="engine-btn"        id="btn-alg" onclick="switchEngine(2)">∑ Algorithmic Engine</button>
+    </div>
+    <div class="status-row">
+      <div class="status-dot"></div>
+      <span class="status-label" id="status-text">ENGINE_1 · RUNNING</span>
+    </div>
+  </div>
+
+  <div id="main">
+    <div class="panel" id="left-panel">
+      <div class="panel-header">
+        <span class="panel-title" id="left-title">Unit Circle Canvas</span>
+        <span class="panel-badge badge-blue" id="left-badge">GEOMETRIC</span>
+      </div>
+      <div id="canvas-wrap">
+        <canvas id="main-canvas"></canvas>
+      </div>
+      <div class="controls-strip">
+        <div class="ctrl-row" id="ctrl-theta">
+          <span class="ctrl-label">Angle <span>θ</span></span>
+          <input type="range" id="slider-theta" min="0" max="360" value="45" oninput="onThetaChange()">
+          <span class="ctrl-val" id="val-theta">45°</span>
+        </div>
+      </div>
+    </div>
+    
+    <div class="panel" id="right-panel">
+      <div class="panel-header">
+        <span class="panel-title" id="right-title">Mathematical Readout</span>
+        <span class="panel-badge badge-blue" id="right-badge">LIVE · SYNC</span>
+      </div>
+      <div id="readout-geo">
+        <div class="readout-block">
+          <div class="readout-label">Coordinate Extraction — P(x, y)</div>
+          <div class="coord-big" id="r-coord">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── State Architecture ──
+const S = {
+  engine: 1,
+  theta: 45,
+  rafId: null,
+  dirty: true
+};
+
+const canvas  = document.getElementById('main-canvas');
+const ctx     = canvas.getContext('2d');
+const wrap    = document.getElementById('canvas-wrap');
+
+function switchEngine(n) {
+  S.engine = n;
+  S.dirty = true;
+  document.getElementById('status-text').textContent = `ENGINE_${n} · RUNNING`;
+}
+
+function onThetaChange() {
+  S.theta = +document.getElementById('slider-theta').value;
+  document.getElementById('val-theta').textContent = S.theta + '°';
+  S.dirty = true;
+}
+
+function resizeCanvas() {
+  const r = wrap.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width  = r.width  * dpr;
+  canvas.height = r.height * dpr;
+  canvas.style.width  = r.width  + 'px';
+  canvas.style.height = r.height + 'px';
+  ctx.scale(dpr, dpr);
+  S.dirty = true;
+}
+
+window.addEventListener('resize', () => { resizeCanvas(); });
+resizeCanvas();
+</script>
+</body>
+</html>
