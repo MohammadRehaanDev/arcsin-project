@@ -118,6 +118,17 @@
           <input type="range" id="slider-theta" min="0" max="360" value="45" oninput="onThetaChange()">
           <span class="ctrl-val" id="val-theta">45°</span>
         </div>
+        <div class="ctrl-row" id="ctrl-x" style="display:none">
+          <span class="ctrl-label">Input <span>x</span></span>
+          <input type="range" id="slider-x" min="-1000" max="1000" value="500" oninput="onXChange()">
+          <span class="ctrl-val" id="val-x">0.5000</span>
+        </div>
+        <div class="ctrl-row" id="ctrl-n" style="display:none">
+          <span class="ctrl-label">Depth <span>n</span></span>
+          <input type="range" id="slider-n" min="1" max="50" value="10" oninput="onNChange()">
+          <span class="ctrl-val" id="val-n">10</span>
+        </div>
+      </div>
       </div>
     </div>
     
@@ -126,22 +137,70 @@
         <span class="panel-title" id="right-title">Mathematical Readout</span>
         <span class="panel-badge badge-blue" id="right-badge">LIVE · SYNC</span>
       </div>
+
       <div id="readout-geo">
         <div class="readout-block">
           <div class="readout-label">Coordinate Extraction — P(x, y)</div>
           <div class="coord-big" id="r-coord">—</div>
+          <div style="margin-top:6px; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted)">
+            P = (cos θ, sin θ) &nbsp;·&nbsp; r = 1
+          </div>
+        </div>
+        <div class="readout-block">
+          <div class="readout-label">Principal Value Reference</div>
+          <div style="font-size:12px; color:#94a3b8; line-height:1.75">
+            The principal value of <strong>arcsin</strong> is constrained to
+            <strong style="color:var(--blue)">[-90°, 90°]</strong>. When θ falls outside this range,
+            the function reflects the point horizontally across the Y-axis.
+          </div>
+        </div>
+      </div>
+
+      <div id="readout-alg" style="display:none">
+        <div class="readout-block">
+          <div class="readout-label">Telemetry</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; font-family:'JetBrains Mono',monospace; margin-bottom:16px;">
+            <div style="background:var(--bg); padding:10px; border-radius:6px; border:1px solid var(--border)">
+              <div style="font-size:10px; color:var(--muted)">INPUT X</div>
+              <div style="font-size:16px; color:var(--blue); font-weight:600" id="t-x">—</div>
+            </div>
+            <div style="background:var(--bg); padding:10px; border-radius:6px; border:1px solid var(--border)">
+              <div style="font-size:10px; color:var(--muted)">TERMS N</div>
+              <div style="font-size:16px; color:var(--green); font-weight:600" id="t-n">—</div>
+            </div>
+            <div style="background:var(--bg); padding:10px; border-radius:6px; border:1px solid var(--border); grid-column:1/-1">
+              <div style="font-size:10px; color:var(--muted)">MACLAURIN APPROXIMATION</div>
+              <div style="font-size:16px; color:var(--blue)" id="t-approx">—</div>
+            </div>
+            <div style="background:var(--bg); padding:10px; border-radius:6px; border:1px solid var(--border)">
+              <div style="font-size:10px; color:var(--muted)">TRUE VALUE</div>
+              <div style="font-size:14px; color:var(--green)" id="t-true">—</div>
+            </div>
+            <div style="background:var(--bg); padding:10px; border-radius:6px; border:1px solid var(--border)">
+              <div style="font-size:10px; color:var(--muted)">DELTA ERROR</div>
+              <div style="font-size:14px; color:var(--red)" id="t-err">—</div>
+            </div>
+          </div>
+        </div>
+        <div class="readout-block">
+          <div class="readout-label">Convergence Divergence Analysis</div>
+          <div style="font-size:12px; color:#94a3b8; line-height:1.75">
+            The Maclaurin expansion of arcsin(x) converges slowly near boundaries. When |x| → 1, 
+            the processing sequence enters an unchecked mathematical cascade, causing rendering lockups.
+          </div>
         </div>
       </div>
     </div>
-  </div>
 
 </div>
 
 <script>
-// ── State Architecture ──
+/// ── State Architecture ──
 const S = {
   engine: 1,
   theta: 45,
+  xVal: 0.5,
+  nTerms: 10,
   rafId: null,
   dirty: true
 };
@@ -151,15 +210,37 @@ const canvas  = document.getElementById('main-canvas');
 const ctx     = canvas.getContext('2d');
 const wrap    = document.getElementById('canvas-wrap');
 
+// Buggy toggle switch (Leaks visual state because it doesn't clean the canvas context completely)
 function switchEngine(n) {
   S.engine = n;
   S.dirty = true;
+  document.getElementById('btn-geo').classList.toggle('active', n === 1);
+  document.getElementById('btn-alg').classList.toggle('active', n === 2);
   document.getElementById('status-text').textContent = `ENGINE_${n} · RUNNING`;
+  
+  document.getElementById('left-title').textContent  = n === 1 ? 'Unit Circle Canvas' : 'Convergence & Error Curve';
+  document.getElementById('ctrl-theta').style.display = n === 1 ? '' : 'none';
+  document.getElementById('ctrl-x').style.display     = n === 2 ? '' : 'none';
+  document.getElementById('ctrl-n').style.display     = n === 2 ? '' : 'none';
+  document.getElementById('readout-geo').style.display = n === 1 ? '' : 'none';
+  document.getElementById('readout-alg').style.display = n === 2 ? '' : 'none';
 }
 
 function onThetaChange() {
   S.theta = +document.getElementById('slider-theta').value;
   document.getElementById('val-theta').textContent = S.theta + '°';
+  S.dirty = true;
+}
+
+function onXChange() {
+  S.xVal = +document.getElementById('slider-x').value / 1000;
+  document.getElementById('val-x').textContent = S.xVal.toFixed(4);
+  S.dirty = true;
+}
+
+function onNChange() {
+  S.nTerms = +document.getElementById('slider-n').value;
+  document.getElementById('val-n').textContent = S.nTerms;
   S.dirty = true;
 }
 
@@ -174,114 +255,105 @@ function resizeCanvas() {
   S.dirty = true;
 }
 
-// ── Math Constants ──
 const DEG = Math.PI / 180;
 
-// ── Engine 1: Geometric Renderer ──
+// Raw, Un-clamped Maclaurin Series calculation loop (Vulnerable to freeze at x -> ±1)
+function maclaurinArcsin(x, maxN) {
+  let sum = 0;
+  let xPow = x;
+  const x2 = x * x;
+  let coeff = 1.0;
+  const terms = [];
+
+  for (let n = 0; n <= maxN; n++) {
+    const term = coeff * xPow / (2 * n + 1);
+    sum += term;
+    terms.push({ n, term, running: sum });
+
+    const nn = n + 1;
+    coeff *= (2 * n + 1) * (2 * n + 2) / (4 * nn * nn);
+    xPow *= x2;
+  }
+  return { value: sum, terms };
+}
+
+// Engine 1 View Drawer
 function drawGeo() {
   const W = canvas.width  / (window.devicePixelRatio || 1);
   const H = canvas.height / (window.devicePixelRatio || 1);
-
-  // Clear canvas completely
   ctx.clearRect(0, 0, W, H);
 
-  const cx = W / 2;
-  const cy = H / 2;
-  const R  = Math.min(W, H) * 0.38; // Circle radius
-
-  // Draw Background Grid Lines
-  ctx.strokeStyle = 'rgba(30,41,59,0.6)';
-  ctx.lineWidth = 0.5;
-  const step = R / 4;
-  for (let gx = cx % step; gx < W; gx += step) {
-    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
-  }
-  for (let gy = cy % step; gy < H; gy += step) {
-    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
-  }
-
-  // Primary Axes
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 1.5;
+  const cx = W / 2; const cy = H / 2; const R  = Math.min(W, H) * 0.38;
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(W, cy); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
 
-  // Axis Labels (+1, -1)
-  ctx.fillStyle = '#475569';
-  ctx.font = '11px JetBrains Mono, monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('+1', cx + R + 18, cy + 4);
-  ctx.fillText('−1', cx - R - 18, cy + 4);
-  ctx.textAlign = 'right';
-  ctx.fillText('+1', cx - 6, cy - R + 4);
-  ctx.fillText('−1', cx - 6, cy + R + 4);
-
-  // Unit Circle Path
   const grad = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
-  grad.addColorStop(0,   'rgba(59,130,246,0.25)');
-  grad.addColorStop(0.5, 'rgba(16,185,129,0.15)');
-  grad.addColorStop(1,   'rgba(59,130,246,0.25)');
-  ctx.strokeStyle = grad;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, R, 0, Math.PI * 2);
-  ctx.stroke();
+  grad.addColorStop(0, 'rgba(59,130,246,0.25)'); grad.addColorStop(1, 'rgba(59,130,246,0.25)');
+  ctx.strokeStyle = grad; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
 
-  // Compute Vector Coordinate Elements
-  const th  = S.theta * DEG;
-  const px  = Math.cos(th);
-  const py  = Math.sin(th);
-  const sx  = cx + px * R;
-  const sy  = cy - py * R;
+  const th  = S.theta * DEG; const px  = Math.cos(th); const py  = Math.sin(th);
+  const sx  = cx + px * R; const sy  = cy - py * R;
 
-  // Dashed Perpendicular Triangle Rails
-  ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = 'rgba(59,130,246,0.4)';
-  ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, cy); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(sx, cy); ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Primary Rotating Blue Arm
-  ctx.strokeStyle = '#3b82f6';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(sx, sy); ctx.stroke();
-
-  // Outer Dot at Point P
-  ctx.fillStyle = '#3b82f6';
-  ctx.shadowColor = '#3b82f6';
-  ctx.shadowBlur = 8;
-  ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
-  ctx.shadowBlur = 0;
-
-  // Measurement Angle Arc Track
-  ctx.strokeStyle = 'rgba(59,130,246,0.5)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 22, 0, -th, th < 0);
-  ctx.stroke();
-
-  // Render text data to right panel readout
+  
   updateGeoReadout(px, py);
 }
 
 function updateGeoReadout(px, py) {
-  const cosVal = px.toFixed(6);
-  const sinVal = py.toFixed(6);
-  document.getElementById('r-coord').innerHTML =
-    `P = (<span style="color:var(--blue)">${cosVal}</span>, <span style="color:var(--green)">${sinVal}</span>)`;
+  document.getElementById('r-coord').innerHTML = `P = (<span style="color:var(--blue)">${px.toFixed(6)}</span>, <span style="color:var(--green)">${py.toFixed(6)}</span>)`;
 }
 
-// ── Application Animation Loop ──
+// Engine 2 Plotter View
+function drawAlg() {
+  const W = canvas.width  / (window.devicePixelRatio || 1);
+  const H = canvas.height / (window.devicePixelRatio || 1);
+  
+  
+
+  const pad  = { top: 40, right: 40, bottom: 40, left: 60 };
+  const cW   = W - pad.left - pad.right;
+  const cH   = H - pad.top  - pad.bottom;
+
+  const trueVal = Math.asin(S.xVal);
+  const yMin  = trueVal - 0.5; const yMax  = trueVal + 0.5; const yRange = yMax - yMin;
+
+  function toCanvasX(n) { return pad.left + (n / 50) * cW; }
+  function toCanvasY(v) { return pad.top + cH - ((v - yMin) / yRange) * cH; }
+
+  const result = maclaurinArcsin(S.xVal, 50);
+  const terms  = result.terms;
+
+  ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let i = 0; i < terms.length; i++) {
+    const gx = toCanvasX(i); const gy = toCanvasY(terms[i].running);
+    if (i === 0) ctx.moveTo(gx, gy); else ctx.lineTo(gx, gy);
+  }
+  ctx.stroke();
+
+  updateAlgReadout(trueVal, result.value);
+}
+
+function updateAlgReadout(trueVal, approxVal) {
+  const delta = Math.abs(approxVal - trueVal);
+  document.getElementById('t-x').textContent      = S.xVal.toFixed(4);
+  document.getElementById('t-n').textContent      = S.nTerms;
+  document.getElementById('t-approx').textContent  = approxVal.toFixed(10);
+  document.getElementById('t-true').textContent   = trueVal.toFixed(10);
+  document.getElementById('t-err').textContent    = delta.toExponential(4);
+}
+
+// Main animation controller
 function loop() {
   if (S.dirty) {
     S.dirty = false;
     if (S.engine === 1) drawGeo();
+    else                drawAlg();
   }
   S.rafId = requestAnimationFrame(loop);
 }
 
-// ── Initialize Event Listeners ──
 window.addEventListener('resize', () => { resizeCanvas(); });
 resizeCanvas();
 onThetaChange();
