@@ -146,6 +146,7 @@ const S = {
   dirty: true
 };
 
+// ── DOM References ──
 const canvas  = document.getElementById('main-canvas');
 const ctx     = canvas.getContext('2d');
 const wrap    = document.getElementById('canvas-wrap');
@@ -173,8 +174,118 @@ function resizeCanvas() {
   S.dirty = true;
 }
 
+// ── Math Constants ──
+const DEG = Math.PI / 180;
+
+// ── Engine 1: Geometric Renderer ──
+function drawGeo() {
+  const W = canvas.width  / (window.devicePixelRatio || 1);
+  const H = canvas.height / (window.devicePixelRatio || 1);
+
+  // Clear canvas completely
+  ctx.clearRect(0, 0, W, H);
+
+  const cx = W / 2;
+  const cy = H / 2;
+  const R  = Math.min(W, H) * 0.38; // Circle radius
+
+  // Draw Background Grid Lines
+  ctx.strokeStyle = 'rgba(30,41,59,0.6)';
+  ctx.lineWidth = 0.5;
+  const step = R / 4;
+  for (let gx = cx % step; gx < W; gx += step) {
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+  }
+  for (let gy = cy % step; gy < H; gy += step) {
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+  }
+
+  // Primary Axes
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(W, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
+
+  // Axis Labels (+1, -1)
+  ctx.fillStyle = '#475569';
+  ctx.font = '11px JetBrains Mono, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('+1', cx + R + 18, cy + 4);
+  ctx.fillText('−1', cx - R - 18, cy + 4);
+  ctx.textAlign = 'right';
+  ctx.fillText('+1', cx - 6, cy - R + 4);
+  ctx.fillText('−1', cx - 6, cy + R + 4);
+
+  // Unit Circle Path
+  const grad = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+  grad.addColorStop(0,   'rgba(59,130,246,0.25)');
+  grad.addColorStop(0.5, 'rgba(16,185,129,0.15)');
+  grad.addColorStop(1,   'rgba(59,130,246,0.25)');
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Compute Vector Coordinate Elements
+  const th  = S.theta * DEG;
+  const px  = Math.cos(th);
+  const py  = Math.sin(th);
+  const sx  = cx + px * R;
+  const sy  = cy - py * R;
+
+  // Dashed Perpendicular Triangle Rails
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = 'rgba(59,130,246,0.4)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(sx, cy); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Primary Rotating Blue Arm
+  ctx.strokeStyle = '#3b82f6';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(sx, sy); ctx.stroke();
+
+  // Outer Dot at Point P
+  ctx.fillStyle = '#3b82f6';
+  ctx.shadowColor = '#3b82f6';
+  ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Measurement Angle Arc Track
+  ctx.strokeStyle = 'rgba(59,130,246,0.5)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 22, 0, -th, th < 0);
+  ctx.stroke();
+
+  // Render text data to right panel readout
+  updateGeoReadout(px, py);
+}
+
+function updateGeoReadout(px, py) {
+  const cosVal = px.toFixed(6);
+  const sinVal = py.toFixed(6);
+  document.getElementById('r-coord').innerHTML =
+    `P = (<span style="color:var(--blue)">${cosVal}</span>, <span style="color:var(--green)">${sinVal}</span>)`;
+}
+
+// ── Application Animation Loop ──
+function loop() {
+  if (S.dirty) {
+    S.dirty = false;
+    if (S.engine === 1) drawGeo();
+  }
+  S.rafId = requestAnimationFrame(loop);
+}
+
+// ── Initialize Event Listeners ──
 window.addEventListener('resize', () => { resizeCanvas(); });
 resizeCanvas();
+onThetaChange();
+loop();
 </script>
 </body>
 </html>
