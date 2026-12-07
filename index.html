@@ -129,7 +129,6 @@
           <span class="ctrl-val" id="val-n">10</span>
         </div>
       </div>
-      </div>
     </div>
     
     <div class="panel" id="right-panel">
@@ -191,7 +190,7 @@
         </div>
       </div>
     </div>
-
+  </div>
 </div>
 
 <script>
@@ -317,11 +316,11 @@ function updateGeoReadout(px, py) {
   document.getElementById('r-coord').innerHTML = `P = (<span style="color:var(--blue)">${px.toFixed(6)}</span>, <span style="color:var(--green)">${py.toFixed(6)}</span>)`;
 }
 
-// Engine 2 Plotter View (With fix implemented)
+// Engine 2 Plotter View (Fixed to use S.nTerms dynamically)
 function drawAlg() {
   const W = canvas.width  / (window.devicePixelRatio || 1);
   const H = canvas.height / (window.devicePixelRatio || 1);
-  ctx.clearRect(0, 0, W, H); // Correctly clear canvas bounds on every state update
+  ctx.clearRect(0, 0, W, H);
 
   const pad  = { top: 40, right: 40, bottom: 40, left: 60 };
   const cW   = W - pad.left - pad.right;
@@ -330,10 +329,10 @@ function drawAlg() {
   const trueVal = Math.asin(S.xVal);
   const yMin  = trueVal - 0.5; const yMax  = trueVal + 0.5; const yRange = yMax - yMin;
 
-  function toCanvasX(n) { return pad.left + (n / 50) * cW; }
+  function toCanvasX(n) { return pad.left + (n / Math.max(1, S.nTerms)) * cW; }
   function toCanvasY(v) { return pad.top + cH - ((v - yMin) / yRange) * cH; }
 
-  const result = maclaurinArcsin(S.xVal, 50);
+  const result = maclaurinArcsin(S.xVal, S.nTerms);
   const terms  = result.terms;
 
   ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2; ctx.beginPath();
